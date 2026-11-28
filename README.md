@@ -52,7 +52,7 @@ npm run dev      # run in development
 npm run build    # make the installer (src-tauri/target/release/bundle/)
 ```
 
-Every push to `main` builds the Windows installer on GitHub Actions (see the **Actions** tab → artifact *CodeForge-windows*). Pushing a tag like `v0.1.0` publishes it as a Release.
+Every push to `main` builds the Windows installer on GitHub Actions and publishes it to the Release for the current version. To ship a new version, bump `version` in `src-tauri/tauri.conf.json` and push.
 
 ## Project layout
 

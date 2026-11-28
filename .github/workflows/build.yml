@@ -45,13 +45,14 @@ jobs:
       - name: Install Tauri CLI
         run: npm install
 
-      - name: Build (and publish a Release when a v* tag is pushed)
+      - name: Build and publish the Release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
-          releaseName: CodeForge ${{ github.ref_name }}
+          # Pushes to main publish/update the Release for the version in tauri.conf.json (e.g. v0.1.0).
+          tagName: ${{ github.event_name != 'pull_request' && 'v__VERSION__' || '' }}
+          releaseName: CodeForge v__VERSION__
           releaseBody: |
             **Download `CodeForge_x.x.x_x64-setup.exe` below and run it.**
             Windows may show "Windows protected your PC" because the app isn't code-signed yet — click **More info → Run anyway**.
