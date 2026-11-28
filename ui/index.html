@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CodeForge</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div>
+      <div class="logo">CODE<span class="slash">//</span>FORGE</div>
+      <div class="logo-sub">blocks → rust</div>
+    </div>
+    <div class="rank">
+      <span class="rank-name" id="rankName">Scrap</span>
+      <div class="xpbar"><i id="xpFill"></i></div>
+      <span class="xptext" id="xpText">0 XP</span>
+      <button class="btn ghost" id="settingsBtn" title="Settings">⚙ Settings</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside class="panel">
+      <div class="panel-head"><span class="rivet"></span>Tracks<span class="sp"></span><span class="rivet"></span></div>
+      <div class="tracks" id="tracks"></div>
+    </aside>
+
+    <section class="panel lesson">
+      <div class="panel-head"><span class="rivet"></span>Lesson<span class="sp"></span><span id="lessonCount"></span></div>
+      <div class="lesson-body" id="lessonBody"></div>
+      <div class="lesson-actions">
+        <button class="btn ghost" id="hintBtn">Hint</button>
+        <button class="btn ghost" id="solutionBtn">Show solution</button>
+        <button class="btn ghost" id="resetBtn">Reset</button>
+        <button class="btn" id="nextBtn">Next ▸</button>
+      </div>
+    </section>
+
+    <section class="panel work" id="work">
+      <div class="panel-head">
+        <span class="rivet"></span><span class="lang-tag" id="langTag">main.rs</span>
+        <span class="sp"></span>
+        <button class="btn primary" id="runBtn">▶ Run<span class="kbd">Ctrl+Enter</span></button>
+      </div>
+      <div id="workArea" style="min-height:0;display:grid"></div>
+      <div class="split" id="split"></div>
+      <div class="console" id="consoleWrap">
+        <div class="panel-head"><span class="rivet"></span><span id="outLabel">Output</span><span class="sp"></span><span class="via" id="via"></span></div>
+        <div class="console-out" id="out"></div>
+        <div class="result-banner" id="banner"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="status">
+    <span><span class="led" id="led"></span><span id="statusText">Ready</span></span>
+    <span class="sp"></span>
+    <span id="modeText">Run mode: Auto</span>
+    <span>CodeForge v0.1</span>
+  </footer>
+</div>
+
+<div class="modal-bg" id="settings">
+  <div class="modal">
+    <div class="panel-head"><span class="rivet"></span>Settings<span class="sp"></span><button class="btn ghost" id="closeSettings">✕</button></div>
+    <div class="modal-body">
+      <h3>Run mode</h3>
+      <label class="opt"><input type="radio" name="mode" value="auto" /><div><b>Auto</b> <small>Use compilers on this PC when installed, otherwise run online.</small></div></label>
+      <label class="opt"><input type="radio" name="mode" value="online" /><div><b>Online only</b> <small>Rust Playground + Compiler Explorer. Needs internet, no installs.</small></div></label>
+      <label class="opt"><input type="radio" name="mode" value="local" /><div><b>Local only</b> <small>Works offline. Needs the compilers installed.</small></div></label>
+      <h3>Toolchains on this PC</h3>
+      <div id="toolList"><span class="sys">Scanning…</span></div>
+      <h3>Progress</h3>
+      <button class="btn ghost" id="resetProgress">Reset all progress</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="highlight.js"></script>
+<script src="lessons.js"></script>
+<script src="blocks.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
