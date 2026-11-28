@@ -1,0 +1,15 @@
+{
+  "name": "codeforge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Learn to code from drag-and-drop blocks up to Rust",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "check-lessons": "node tools/check-lessons.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

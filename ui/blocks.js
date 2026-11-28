@@ -39,7 +39,7 @@
           <div class="palette"></div>
           <div class="script"><div class="hat">▶ when Run is clicked</div><div class="script-root"></div><div class="trash-hint">drag a block back to the left to delete it</div></div>
           <div class="stage">
-            <canvas width="400" height="300"></canvas>
+            <canvas width="320" height="260"></canvas>
             <div class="panel-head"><span class="rivet"></span>As JavaScript</div>
             <pre class="js-view"></pre>
           </div>
