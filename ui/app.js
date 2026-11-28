@@ -207,7 +207,7 @@
 
   function buildWorkspace(t, l) {
     work.classList.toggle("html-mode", t.kind === "html");
-    $("#outLabel").textContent = t.kind === "html" ? "Preview" : t.kind === "blocks" ? "Output" : "Output";
+    $("#outLabel").textContent = t.kind === "html" ? (t.scripts ? "Your app — click around!" : "Preview") : "Output";
     editor = blockEd = null;
     const cw = $("#consoleWrap");
     cw.querySelectorAll("iframe").forEach((f) => f.remove());
@@ -223,7 +223,7 @@
       if (t.kind === "html") {
         previewFrame = document.createElement("iframe");
         previewFrame.className = "preview";
-        previewFrame.setAttribute("sandbox", "allow-same-origin");
+        previewFrame.setAttribute("sandbox", t.scripts ? "allow-scripts allow-same-origin allow-forms" : "allow-same-origin");
         out.style.display = "none";
         cw.insertBefore(previewFrame, banner);
         editor.onChange = debounce(() => { saveCode(); renderPreview(); }, 300);
@@ -302,9 +302,11 @@
         r === true ? pass() : fail(r);
       } else if (t.kind === "html") {
         await renderPreview();
+        if (t.scripts) await new Promise((res) => setTimeout(res, 120)); // let the page's script start
         const doc = previewFrame.contentDocument, win = previewFrame.contentWindow;
         let r;
-        try { r = l.check(doc, win); } catch (e) { r = "Check failed: " + e.message; }
+        try { r = await l.check(doc, win); } catch (e) { r = "Check failed: " + e.message; }
+        if (t.scripts) renderPreview(); // reset the app after the automatic test clicks
         r === true ? pass() : fail(r);
       } else {
         saveCode();

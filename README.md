@@ -14,20 +14,21 @@ Grab the latest **`CodeForge_x.x.x_x64-setup.exe`** from the [**Releases**](../.
 
 ## What's inside
 
-10 levels, easiest first. Each lesson explains one idea, gives you a task, and checks your answer when you press **Run** (`Ctrl+Enter`).
+11 levels, easiest first — ending with real apps and games you build yourself. Each lesson explains one idea, gives you a task, and checks your answer when you press **Run** (`Ctrl+Enter`).
 
 | Level | Track | Lessons | Runs |
 |---|---|---|---|
 | L0 | **Blocks** – drag & drop, draw with a turtle | 7 | inside the app |
 | L1 | **HTML & CSS** – build web pages with live preview | 6 | inside the app |
-| L2 | **JavaScript** | 7 | inside the app |
-| L3 | **Python** | 7 | your PC or online |
+| L2 | **JavaScript** (+ shopping-cart project) | 8 | inside the app |
+| L3 | **Python** (+ unit converter & text adventure projects) | 9 | your PC or online |
 | L4 | **Java** | 4 | your PC or online |
 | L5 | **C#** | 4 | online (or your PC) |
 | L6 | **Go** | 4 | your PC or online |
 | L7 | **C** | 4 | your PC or online |
 | L8 | **C++** | 4 | your PC or online |
-| L9 | **Rust** – ownership, borrowing, structs, enums, Option/Result, iterators, traits… | 14 | your PC or online |
+| L9 | **Rust** – ownership, borrowing, structs, enums, Option/Result, iterators, traits… plus inventory tracker, dice battle game & word-counter tool projects | 17 | your PC or online |
+| L10 | **Projects** – build real apps & games: counter, tip calculator, to-do list, Guess the Number, Rock Paper Scissors, bouncing-ball canvas game | 6 | inside the app (playable!) |
 
 Also: XP and ranks (Scrap → Iron → Steel → Damascus → Titanium → Forgemaster), hints, show-solution, auto-saved code, and a **"As JavaScript"** panel that shows your block programs as real code.
 

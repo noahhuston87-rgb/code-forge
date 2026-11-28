@@ -1107,5 +1107,282 @@ Functions can accept *anything* with a trait: \`fn show(x: &impl Describe)\`.`,
     },
   ];
 
+  // ───────────────────── PROJECT LESSONS inside language tracks ─────────────────────
+  const track = (name) => TRACKS.find((t) => t.name === name);
+
+  track("JavaScript").lessons.push({
+    id: "js-8", title: "Project: Shopping cart",
+    text: `Time to build something. Real apps are just the basics glued together: **an array of objects**, a **loop** (or \`reduce\`), and some **if** logic.
+
+\`reduce\` squashes an array into one value:
+
+~~~
+const sum = [1, 2, 3].reduce((acc, n) => acc + n, 0);   // 6
+~~~
+
+\`n.toFixed(2)\` formats a number with 2 decimals, like money.`,
+    task: `Work out the cart total (price × qty for each item). If it's over $50, take 10% off. Print \`Total: $67.50\`.`,
+    hint: `let total = cart.reduce((sum, item) => sum + item.price * item.qty, 0); if (total > 50) total = total * 0.9;`,
+    starter: `const cart = [\n    { name: "hammer", price: 25, qty: 1 },\n    { name: "nails", price: 5, qty: 4 },\n    { name: "gloves", price: 15, qty: 2 },\n];\n\nlet total = 0;\n// 1. add up price * qty\n// 2. 10% off if total > 50\n\nconsole.log(\`Total: $\${total.toFixed(2)}\`);\n`,
+    solution: `const cart = [\n    { name: "hammer", price: 25, qty: 1 },\n    { name: "nails", price: 5, qty: 4 },\n    { name: "gloves", price: 15, qty: 2 },\n];\n\nlet total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);\nif (total > 50) {\n    total = total * 0.9;\n}\n\nconsole.log(\`Total: $\${total.toFixed(2)}\`);\n`,
+    expect: ["Total: $67.50"],
+  });
+
+  track("Python").lessons.push(
+    {
+      id: "py-8", title: "Project: Unit converter",
+      text: `A small **utility app**: a function that does one job, used in a loop to print a table.
+
+Celsius → Fahrenheit is \`c * 9 / 5 + 32\`.`,
+      task: `Write \`c_to_f(c)\`, then print a table for 0, 25, 50, 75 and 100 in the form \`25C = 77.0F\`.`,
+      hint: `def c_to_f(c): return c * 9 / 5 + 32   then   for c in range(0, 101, 25): print(f"{c}C = {c_to_f(c)}F")`,
+      starter: `# write c_to_f here\n\n# print the table (range(0, 101, 25) counts by 25s)\n`,
+      solution: `def c_to_f(c):\n    return c * 9 / 5 + 32\n\nfor c in range(0, 101, 25):\n    print(f"{c}C = {c_to_f(c)}F")\n`,
+      exact: "0C = 32.0F\n25C = 77.0F\n50C = 122.0F\n75C = 167.0F\n100C = 212.0F",
+    },
+    {
+      id: "py-9", title: "Project: Text adventure",
+      text: `Let's build a tiny **game engine**. The map is a dict of rooms; each room maps a direction to the next room:
+
+~~~
+rooms = {"hall": {"north": "armory"}, ...}
+rooms["hall"].get("north")   # "armory"
+rooms["hall"].get("west")    # None — no exit that way
+~~~
+
+Real games read commands from the keyboard; here they come from a list so you can test it.`,
+      task: `Walk through \`commands\`. For each one: if the room has that exit, move and print \`You are in the <room>\`, else print \`You can't go that way\`. When you reach the vault, print \`You found the treasure!\`.`,
+      hint: `nxt = rooms[here].get(cmd)  →  if nxt: here = nxt; print(...)  else: print("You can't go that way")`,
+      starter: `rooms = {\n    "hall": {"north": "armory"},\n    "armory": {"south": "hall", "east": "vault"},\n    "vault": {},\n}\ncommands = ["north", "west", "east"]\nhere = "hall"\n\nfor cmd in commands:\n    pass  # your game logic\n`,
+      solution: `rooms = {\n    "hall": {"north": "armory"},\n    "armory": {"south": "hall", "east": "vault"},\n    "vault": {},\n}\ncommands = ["north", "west", "east"]\nhere = "hall"\n\nfor cmd in commands:\n    nxt = rooms[here].get(cmd)\n    if nxt:\n        here = nxt\n        print(f"You are in the {here}")\n        if here == "vault":\n            print("You found the treasure!")\n    else:\n        print("You can't go that way")\n`,
+      exact: "You are in the armory\nYou can't go that way\nYou are in the vault\nYou found the treasure!",
+    }
+  );
+
+  track("Rust").lessons.push(
+    {
+      id: "rs-15", title: "Project: Inventory tracker",
+      text: `Your first Rust **utility app**. Structs hold the data, a \`Vec\` holds the items, and iterators answer questions about them.
+
+Money tip: store cents as whole numbers (\`u32\`) to avoid rounding bugs, then format with \`{:.2}\`:
+
+~~~
+println!("\${:.2}", cents as f64 / 100.0);
+~~~`,
+      task: `Finish \`total_value\` (sum of qty × price) and \`low_stock\` (names with qty < 3). It should print \`Total value: $80.00\` and \`Low stock: sword, shield\`.`,
+      hint: `items.iter().map(|i| i.qty * i.price_cents).sum()   and   items.iter().filter(|i| i.qty < 3).map(|i| i.name.as_str()).collect()`,
+      starter: `struct Item {\n    name: String,\n    qty: u32,\n    price_cents: u32,\n}\n\nfn total_value(items: &[Item]) -> u32 {\n    0 // fix me\n}\n\nfn low_stock(items: &[Item]) -> Vec<&str> {\n    Vec::new() // fix me\n}\n\nfn main() {\n    let items = vec![\n        Item { name: "sword".to_string(), qty: 2, price_cents: 1500 },\n        Item { name: "shield".to_string(), qty: 1, price_cents: 2500 },\n        Item { name: "potion".to_string(), qty: 10, price_cents: 250 },\n    ];\n    println!("Total value: \${:.2}", total_value(&items) as f64 / 100.0);\n    println!("Low stock: {}", low_stock(&items).join(", "));\n}\n`,
+      solution: `struct Item {\n    name: String,\n    qty: u32,\n    price_cents: u32,\n}\n\nfn total_value(items: &[Item]) -> u32 {\n    items.iter().map(|i| i.qty * i.price_cents).sum()\n}\n\nfn low_stock(items: &[Item]) -> Vec<&str> {\n    items.iter().filter(|i| i.qty < 3).map(|i| i.name.as_str()).collect()\n}\n\nfn main() {\n    let items = vec![\n        Item { name: "sword".to_string(), qty: 2, price_cents: 1500 },\n        Item { name: "shield".to_string(), qty: 1, price_cents: 2500 },\n        Item { name: "potion".to_string(), qty: 10, price_cents: 250 },\n    ];\n    println!("Total value: \${:.2}", total_value(&items) as f64 / 100.0);\n    println!("Low stock: {}", low_stock(&items).join(", "));\n}\n`,
+      expect: ["Total value: $80.00", "Low stock: sword, shield"],
+    },
+    {
+      id: "rs-16", title: "Project: Dice battle game",
+      text: `A turn-based **game**! Games need randomness. Rust's standard library has no random numbers, so here's a tiny generator (an *LCG*) — the same trick old consoles used:
+
+~~~
+fn next(&mut self) -> u64 {
+    self.state = self.state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    self.state >> 33
+}
+~~~
+
+\`wrapping_mul\` lets the number overflow on purpose instead of crashing. Same seed → same "random" game every time, which makes it testable.`,
+      task: `Write the battle \`loop\`: each round the hero hits the goblin for a d6 roll, then (if the goblin is still up) the goblin hits back. Print each round like \`Round 1: hero hits for 4, goblin hits for 2\`. When someone drops to 0, print \`Hero wins!\` or \`Goblin wins!\` and \`break\`.`,
+      hint: `loop { round += 1; let h = rng.roll(6); goblin -= h; if goblin <= 0 { println!(...); println!("Hero wins!"); break; } let g = rng.roll(6); hero -= g; ... }`,
+      starter: `struct Rng {\n    state: u64,\n}\n\nimpl Rng {\n    fn next(&mut self) -> u64 {\n        self.state = self.state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);\n        self.state >> 33\n    }\n    fn roll(&mut self, sides: u64) -> i32 {\n        (self.next() % sides + 1) as i32\n    }\n}\n\nfn main() {\n    let mut rng = Rng { state: 2079 };\n    let mut hero = 20;\n    let mut goblin = 15;\n    let mut round = 0;\n\n    // battle loop here\n\n    println!("Hero HP left: {}, goblin HP left: {}", hero, goblin);\n}\n`,
+      solution: `struct Rng {\n    state: u64,\n}\n\nimpl Rng {\n    fn next(&mut self) -> u64 {\n        self.state = self.state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);\n        self.state >> 33\n    }\n    fn roll(&mut self, sides: u64) -> i32 {\n        (self.next() % sides + 1) as i32\n    }\n}\n\nfn main() {\n    let mut rng = Rng { state: 2079 };\n    let mut hero = 20;\n    let mut goblin = 15;\n    let mut round = 0;\n\n    loop {\n        round += 1;\n        let h = rng.roll(6);\n        goblin -= h;\n        if goblin <= 0 {\n            println!("Round {}: hero hits for {}", round, h);\n            println!("Hero wins!");\n            break;\n        }\n        let g = rng.roll(6);\n        hero -= g;\n        println!("Round {}: hero hits for {}, goblin hits for {}", round, h, g);\n        if hero <= 0 {\n            println!("Goblin wins!");\n            break;\n        }\n    }\n\n    println!("Hero HP left: {}, goblin HP left: {}", hero, goblin);\n}\n`,
+      expect: ["Round 1: hero hits for", " wins!"], mustUse: ["loop", "break"],
+    },
+    {
+      id: "rs-17", title: "Project: Word counter tool",
+      text: `Command-line tools are where Rust shines (\`ripgrep\`, \`bat\` and \`fd\` are all Rust). Let's build a mini \`wc\`:
+
+- \`text.lines().count()\` → lines
+- \`text.split_whitespace().count()\` → words
+- \`text.chars().count()\` → characters
+- \`.max_by_key(|w| w.len())\` → the longest word (it returns an \`Option\`!)`,
+      task: `Print \`Lines: 3\`, \`Words: 11\`, \`Characters: 55\` and \`Longest word: anything\`.`,
+      hint: `let longest = text.split_whitespace().max_by_key(|w| w.len()).unwrap_or("");`,
+      starter: `fn main() {\n    let text = "Rust is fast\\nRust is safe\\nLearn Rust and build anything";\n\n    // count lines, words, chars and find the longest word\n}\n`,
+      solution: `fn main() {\n    let text = "Rust is fast\\nRust is safe\\nLearn Rust and build anything";\n\n    let lines = text.lines().count();\n    let words = text.split_whitespace().count();\n    let chars = text.chars().count();\n    let longest = text.split_whitespace().max_by_key(|w| w.len()).unwrap_or("");\n\n    println!("Lines: {}", lines);\n    println!("Words: {}", words);\n    println!("Characters: {}", chars);\n    println!("Longest word: {}", longest);\n}\n`,
+      expect: ["Lines: 3", "Words: 11", "Characters: 55", "Longest word: anything"],
+    }
+  );
+
+  // ───────────────────────────── LEVEL 10 · PROJECTS ─────────────────────────────
+  const page = (body, script) => `<!-- HTML -->\n${body}\n\n<style>\n  body { background: #0d0f12; color: #d8dee5; font-family: Consolas, monospace; padding: 20px; }\n  button { background: #2b323b; color: #fff; border: 1px solid #000; padding: 8px 14px; border-radius: 4px; cursor: pointer; font-family: inherit; }\n  input { background: #050607; color: #fff; border: 1px solid #3a424d; padding: 7px; border-radius: 4px; font-family: inherit; }\n</style>\n\n<script>\n${script}\n</script>\n`;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const click = (doc, sel) => { const b = doc.querySelector(sel); if (!b) throw new Error(`missing ${sel}`); b.click(); };
+  const setVal = (doc, sel, v) => { const i = doc.querySelector(sel); if (!i) throw new Error(`missing ${sel}`); i.value = v; i.dispatchEvent(new Event("input")); };
+  const txt = (doc, sel) => (doc.querySelector(sel) || { textContent: "" }).textContent;
+
+  TRACKS.push({
+    name: "Projects", sub: "Build real apps & games", kind: "html", scripts: true, lang: "html", file: "app.html",
+    lessons: [
+      {
+        id: "pj-1", title: "Click counter app",
+        text: `Real apps = **HTML** (what's on screen) + **CSS** (how it looks) + **JavaScript** (what it does).
+
+JavaScript finds elements and reacts to **events**:
+
+~~~
+const btn = document.querySelector("#add");
+btn.addEventListener("click", () => {
+  // runs every time the button is clicked
+});
+~~~
+
+Change what's shown with \`element.textContent = ...\`. Click the buttons in the preview to try your app!`,
+        task: `Make **+1** add one to the count, and **Reset** set it back to 0.`,
+        hint: `count = count + 1; countEl.textContent = count;  — and in reset: count = 0; countEl.textContent = 0;`,
+        starter: page(`<h1>Counter</h1>\n<p>Count: <span id="count">0</span></p>\n<button id="add">+1</button>\n<button id="reset">Reset</button>`,
+          `let count = 0;\nconst countEl = document.querySelector("#count");\n\ndocument.querySelector("#add").addEventListener("click", () => {\n    // add one and show it\n});\n\ndocument.querySelector("#reset").addEventListener("click", () => {\n    // back to zero\n});`),
+        solution: page(`<h1>Counter</h1>\n<p>Count: <span id="count">0</span></p>\n<button id="add">+1</button>\n<button id="reset">Reset</button>`,
+          `let count = 0;\nconst countEl = document.querySelector("#count");\n\ndocument.querySelector("#add").addEventListener("click", () => {\n    count = count + 1;\n    countEl.textContent = count;\n});\n\ndocument.querySelector("#reset").addEventListener("click", () => {\n    count = 0;\n    countEl.textContent = count;\n});`),
+        check: (d) => {
+          click(d, "#add"); click(d, "#add"); click(d, "#add");
+          if (txt(d, "#count").trim() !== "3") return "After 3 clicks the count should show 3";
+          click(d, "#reset");
+          return txt(d, "#count").trim() === "0" || "Reset should set the count back to 0";
+        },
+      },
+      {
+        id: "pj-2", title: "Tip calculator",
+        text: `A **utility app**. Read numbers from inputs — \`input.value\` is always text, so convert it:
+
+~~~
+const bill = Number(document.querySelector("#bill").value);
+~~~
+
+Then do the math and show the result.`,
+        task: `When **Calculate** is clicked, show \`Total: $60.00\` for a $50 bill with a 20% tip (bill + bill × tip ÷ 100).`,
+        hint: `const total = bill + bill * tip / 100; result.textContent = "Total: $" + total.toFixed(2);`,
+        starter: page(`<h1>Tip Calculator</h1>\n<p>Bill: <input id="bill" value="50"></p>\n<p>Tip %: <input id="tip" value="20"></p>\n<button id="calc">Calculate</button>\n<h2 id="result"></h2>`,
+          `document.querySelector("#calc").addEventListener("click", () => {\n    const bill = Number(document.querySelector("#bill").value);\n    const tip = Number(document.querySelector("#tip").value);\n    // work out the total and show it in #result\n});`),
+        solution: page(`<h1>Tip Calculator</h1>\n<p>Bill: <input id="bill" value="50"></p>\n<p>Tip %: <input id="tip" value="20"></p>\n<button id="calc">Calculate</button>\n<h2 id="result"></h2>`,
+          `document.querySelector("#calc").addEventListener("click", () => {\n    const bill = Number(document.querySelector("#bill").value);\n    const tip = Number(document.querySelector("#tip").value);\n    const total = bill + bill * tip / 100;\n    document.querySelector("#result").textContent = "Total: $" + total.toFixed(2);\n});`),
+        check: (d) => {
+          setVal(d, "#bill", "50"); setVal(d, "#tip", "20"); click(d, "#calc");
+          if (!txt(d, "#result").includes("60.00")) return "For $50 + 20% the result should show Total: $60.00";
+          setVal(d, "#bill", "80"); setVal(d, "#tip", "15"); click(d, "#calc");
+          return txt(d, "#result").includes("92.00") || "It should work for any numbers ($80 + 15% = $92.00)";
+        },
+      },
+      {
+        id: "pj-3", title: "To-do list app",
+        text: `Apps often **create** elements on the fly:
+
+~~~
+const li = document.createElement("li");
+li.textContent = "Forge a sword";
+list.appendChild(li);
+~~~
+
+Bonus ideas once it works: click an item to cross it out (\`li.style.textDecoration = "line-through"\`), or a delete button.`,
+        task: `When **Add** is clicked, add the input's text to the list as a new \`<li>\` and clear the input. Ignore empty input.`,
+        hint: `if (input.value.trim() === "") return; … list.appendChild(li); input.value = "";`,
+        starter: page(`<h1>To-Do</h1>\n<input id="task" placeholder="What needs doing?">\n<button id="addTask">Add</button>\n<ul id="list"></ul>`,
+          `const input = document.querySelector("#task");\nconst list = document.querySelector("#list");\n\ndocument.querySelector("#addTask").addEventListener("click", () => {\n    // make an <li>, put it in the list, clear the input\n});`),
+        solution: page(`<h1>To-Do</h1>\n<input id="task" placeholder="What needs doing?">\n<button id="addTask">Add</button>\n<ul id="list"></ul>`,
+          `const input = document.querySelector("#task");\nconst list = document.querySelector("#list");\n\ndocument.querySelector("#addTask").addEventListener("click", () => {\n    if (input.value.trim() === "") return;\n    const li = document.createElement("li");\n    li.textContent = input.value;\n    li.addEventListener("click", () => (li.style.textDecoration = "line-through"));\n    list.appendChild(li);\n    input.value = "";\n});`),
+        check: (d) => {
+          setVal(d, "#task", "Forge a sword"); click(d, "#addTask");
+          setVal(d, "#task", "Learn Rust"); click(d, "#addTask");
+          if (d.querySelector("#task").value !== "") return "Clear the input after adding";
+          setVal(d, "#task", "   "); click(d, "#addTask");
+          const items = [...d.querySelectorAll("#list li")].map((li) => li.textContent);
+          if (items.length !== 2) return `Expected 2 items (and empty input ignored), got ${items.length}`;
+          return items[1].includes("Learn Rust") || "Each new <li> should contain the typed text";
+        },
+      },
+      {
+        id: "pj-4", title: "Game: Guess the number",
+        text: `Your first **game**! \`Math.random()\` gives a number from 0 to just under 1, so this picks 1–100:
+
+~~~
+const secret = Math.floor(Math.random() * 100) + 1;
+~~~
+
+Count the guesses too — that's your score.`,
+        task: `When **Guess** is clicked, show \`Too low!\`, \`Too high!\` or \`Correct! You got it in N guesses\` in \`#feedback\`.`,
+        hint: `if (guess < secret) … "Too low!"  else if (guess > secret) … "Too high!"  else … "Correct!"`,
+        starter: page(`<h1>Guess the Number</h1>\n<p>I'm thinking of a number from 1 to 100.</p>\n<input id="guess" type="number">\n<button id="go">Guess</button>\n<h2 id="feedback"></h2>`,
+          `const secret = Math.floor(Math.random() * 100) + 1;\nlet guesses = 0;\n\ndocument.querySelector("#go").addEventListener("click", () => {\n    const guess = Number(document.querySelector("#guess").value);\n    guesses++;\n    const feedback = document.querySelector("#feedback");\n    // compare guess with secret\n});`),
+        solution: page(`<h1>Guess the Number</h1>\n<p>I'm thinking of a number from 1 to 100.</p>\n<input id="guess" type="number">\n<button id="go">Guess</button>\n<h2 id="feedback"></h2>`,
+          `const secret = Math.floor(Math.random() * 100) + 1;\nlet guesses = 0;\n\ndocument.querySelector("#go").addEventListener("click", () => {\n    const guess = Number(document.querySelector("#guess").value);\n    guesses++;\n    const feedback = document.querySelector("#feedback");\n    if (guess < secret) {\n        feedback.textContent = "Too low!";\n    } else if (guess > secret) {\n        feedback.textContent = "Too high!";\n    } else {\n        feedback.textContent = \`Correct! You got it in \${guesses} guesses\`;\n    }\n});`),
+        check: (d, w) => {
+          const s = w.eval("secret");
+          setVal(d, "#guess", String(s - 1)); click(d, "#go");
+          if (!/low/i.test(txt(d, "#feedback"))) return "A guess below the secret should say Too low!";
+          setVal(d, "#guess", String(s + 1)); click(d, "#go");
+          if (!/high/i.test(txt(d, "#feedback"))) return "A guess above the secret should say Too high!";
+          setVal(d, "#guess", String(s)); click(d, "#go");
+          if (!/correct/i.test(txt(d, "#feedback"))) return "The right guess should say Correct!";
+          return txt(d, "#feedback").includes("3") || "Show how many guesses it took";
+        },
+      },
+      {
+        id: "pj-5", title: "Game: Rock, paper, scissors",
+        text: `Games need **rules**. Store who-beats-who in an object instead of a pile of ifs:
+
+~~~
+const beats = { rock: "scissors", paper: "rock", scissors: "paper" };
+if (beats[player] === computer) { /* player wins */ }
+~~~
+
+Pick the computer's move from an array: \`moves[Math.floor(Math.random() * 3)]\`.`,
+        task: `Finish \`play(move)\`: show \`You win!\`, \`You lose!\` or \`Draw!\` in \`#result\` and keep \`#score\` up to date as \`Wins: X  Losses: Y\`.`,
+        hint: `if (move === computer) result = "Draw!"; else if (beats[move] === computer) { result = "You win!"; wins++; } else { result = "You lose!"; losses++; }`,
+        starter: page(`<h1>Rock · Paper · Scissors</h1>\n<button id="rock">🪨 Rock</button>\n<button id="paper">📄 Paper</button>\n<button id="scissors">✂️ Scissors</button>\n<h2 id="result"></h2>\n<p id="score">Wins: 0  Losses: 0</p>`,
+          `const moves = ["rock", "paper", "scissors"];\nconst beats = { rock: "scissors", paper: "rock", scissors: "paper" };\nlet wins = 0;\nlet losses = 0;\n\nfunction play(move) {\n    const computer = moves[Math.floor(Math.random() * 3)];\n    // decide who won, update #result and #score\n}\n\nmoves.forEach((m) => document.querySelector("#" + m).addEventListener("click", () => play(m)));`),
+        solution: page(`<h1>Rock · Paper · Scissors</h1>\n<button id="rock">🪨 Rock</button>\n<button id="paper">📄 Paper</button>\n<button id="scissors">✂️ Scissors</button>\n<h2 id="result"></h2>\n<p id="score">Wins: 0  Losses: 0</p>`,
+          `const moves = ["rock", "paper", "scissors"];\nconst beats = { rock: "scissors", paper: "rock", scissors: "paper" };\nlet wins = 0;\nlet losses = 0;\n\nfunction play(move) {\n    const computer = moves[Math.floor(Math.random() * 3)];\n    let result;\n    if (move === computer) {\n        result = "Draw!";\n    } else if (beats[move] === computer) {\n        result = "You win!";\n        wins++;\n    } else {\n        result = "You lose!";\n        losses++;\n    }\n    document.querySelector("#result").textContent = \`You: \${move} · CPU: \${computer} → \${result}\`;\n    document.querySelector("#score").textContent = \`Wins: \${wins}  Losses: \${losses}\`;\n}\n\nmoves.forEach((m) => document.querySelector("#" + m).addEventListener("click", () => play(m)));`),
+        check: (d) => {
+          let w = 0, l = 0;
+          for (let i = 0; i < 30; i++) {
+            click(d, ["#rock", "#paper", "#scissors"][i % 3]);
+            const r = txt(d, "#result");
+            if (/win/i.test(r)) w++; else if (/lose/i.test(r)) l++; else if (!/draw/i.test(r)) return "#result should say You win!, You lose! or Draw!";
+          }
+          const s = txt(d, "#score").replace(/\s+/g, " ");
+          return (s.includes(`Wins: ${w}`) && s.includes(`Losses: ${l}`)) || `After 30 games #score should read Wins: ${w} Losses: ${l}, it says "${s}"`;
+        },
+      },
+      {
+        id: "pj-6", title: "Game: Bouncing ball",
+        text: `Action games draw on a \`<canvas>\` many times a second. The **game loop**:
+
+~~~
+function frame() {
+  update();   // move things
+  draw();     // clear the canvas and redraw
+  requestAnimationFrame(frame);   // ~60 times a second
+}
+~~~
+
+To bounce, flip the speed when the ball hits a wall: \`if (x < r || x > width - r) dx = -dx;\``,
+        task: `Make the ball move and bounce off all four walls. Then make it yours: change colors, add a second ball, or make clicks speed it up!`,
+        hint: `In update(): x += dx; y += dy; then flip dx at the left/right walls and dy at the top/bottom walls.`,
+        starter: page(`<h1>Bounce</h1>\n<canvas id="game" width="400" height="250" style="background:#050607;border:1px solid #3a424d"></canvas>`,
+          `const c = document.querySelector("#game");\nconst ctx = c.getContext("2d");\nlet x = 60, y = 60, dx = 3, dy = 2;\nconst r = 14;\n\nfunction update() {\n    // move the ball and bounce off the walls\n}\n\nfunction draw() {\n    ctx.clearRect(0, 0, c.width, c.height);\n    ctx.beginPath();\n    ctx.arc(x, y, r, 0, Math.PI * 2);\n    ctx.fillStyle = "#9fb4c9";\n    ctx.fill();\n}\n\nfunction frame() {\n    update();\n    draw();\n    requestAnimationFrame(frame);\n}\nframe();`),
+        solution: page(`<h1>Bounce</h1>\n<canvas id="game" width="400" height="250" style="background:#050607;border:1px solid #3a424d"></canvas>`,
+          `const c = document.querySelector("#game");\nconst ctx = c.getContext("2d");\nlet x = 60, y = 60, dx = 3, dy = 2;\nconst r = 14;\n\nfunction update() {\n    x += dx;\n    y += dy;\n    if (x < r || x > c.width - r) dx = -dx;\n    if (y < r || y > c.height - r) dy = -dy;\n}\n\nfunction draw() {\n    ctx.clearRect(0, 0, c.width, c.height);\n    ctx.beginPath();\n    ctx.arc(x, y, r, 0, Math.PI * 2);\n    ctx.fillStyle = "#9fb4c9";\n    ctx.fill();\n}\n\nfunction frame() {\n    update();\n    draw();\n    requestAnimationFrame(frame);\n}\nframe();`),
+        check: async (d, w) => {
+          const x0 = w.eval("x"), y0 = w.eval("y");
+          await sleep(400);
+          const x1 = w.eval("x"), y1 = w.eval("y");
+          if (x1 === x0 && y1 === y0) return "The ball isn't moving yet — change x and y in update()";
+          // force it near a wall and see it come back
+          w.eval("x = c.width - r - 1; dx = Math.abs(dx);");
+          await sleep(300);
+          if (w.eval("dx") >= 0 || w.eval("x") > w.eval("c.width")) return "The ball should bounce off the right wall";
+          w.eval("y = c.height - r - 1; dy = Math.abs(dy);");
+          await sleep(300);
+          return (w.eval("dy") < 0 && w.eval("y") <= w.eval("c.height")) || "The ball should bounce off the bottom wall";
+        },
+      },
+    ],
+  });
+
   window.TRACKS = TRACKS;
 })();
