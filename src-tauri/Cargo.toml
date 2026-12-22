@@ -1,6 +1,6 @@
 [package]
 name = "codeforge"
-version = "0.2.0"
+version = "0.2.1"
 description = "Learn to code from drag-and-drop blocks all the way up to Rust"
 authors = ["noahhuston87-rgb"]
 license = "MIT"

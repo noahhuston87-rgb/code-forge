@@ -1,6 +1,6 @@
 [package]
 name = "codeforge-engine"
-version = "0.2.0"
+version = "0.2.1"
 description = "Runs learner code for CodeForge: local toolchains, Rust Playground, Compiler Explorer"
 license = "MIT"
 edition = "2021"

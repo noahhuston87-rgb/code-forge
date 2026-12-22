@@ -31,7 +31,7 @@ const ok = (cond, msg) => { console.log((cond ? "  ✔ " : "  ✖ ") + msg); if 
       if (cmd === "detect_toolchains") return [{ lang: "rust", name: "Rust (rustup)", found: "rustc", install_url: "https://rustup.rs/", note: "" },
                                               { lang: "c", name: "C compiler", found: null, install_url: "https://www.msys2.org/", note: "MSYS2 note" }];
       if (cmd === "check_update") return { version: "9.9.9", url: "https://github.com/noahhuston87-rgb/code-forge/releases" };
-      if (cmd === "app_version") return "0.2.0";
+      if (cmd === "app_version") return "0.2.1";
       if (cmd === "smoke_config") return null;
       return null;
     } } };
@@ -118,7 +118,7 @@ const ok = (cond, msg) => { console.log((cond ? "  ✔ " : "  ✖ ") + msg); if 
 
   console.log("App chrome:");
   ok(await page.isVisible("#updateLink") && (await page.textContent("#updateLink")).includes("9.9.9"), "update notice appears when a newer release exists");
-  ok((await page.textContent("#versionText")).includes("0.2.0"), "status bar shows the app version");
+  ok((await page.textContent("#versionText")).includes("0.2.1"), "status bar shows the app version");
   await page.click("#settingsBtn"); await page.waitForTimeout(250);
   ok((await page.textContent("#toolList")).includes("MSYS2 note"), "settings lists toolchains with install notes");
   await page.screenshot({ path: path.join(SHOTS, "settings.png") });

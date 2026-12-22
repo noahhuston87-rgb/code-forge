@@ -116,7 +116,7 @@ pub fn pick_compiler(lang: &str) -> Result<String, String> {
         .into_json()
         .map_err(|e| format!("Bad compiler list from Compiler Explorer: {e}"))?;
     let items = list.as_array().cloned().unwrap_or_default();
-    let bad = ["trunk", "nightly", "snapshot", "assert", "arm", "risc", "mips", "power", "avr", "msp", "wasm", "beta", "dev", "preview", "cross", "mrustc", "gccrs", "cpython-trunk", "pypy", "mono", "graal", "native"];
+    let bad = ["trunk", "nightly", "snapshot", "assert", "arm", "risc", "mips", "power", "avr", "msp", "wasm", "beta", "dev", "preview", "cross", "mrustc", "gccrs", "pypy", "graal", "native", "ilspy", "ilverify", "crossgen", "aot", "rc", "alpha", "ea"];
     let mut cands: Vec<(String, String)> = items
         .iter()
         .filter(|c| c.get("supportsExecute").and_then(|v| v.as_bool()).unwrap_or(false))
@@ -124,10 +124,18 @@ pub fn pick_compiler(lang: &str) -> Result<String, String> {
             let id = c.get("id")?.as_str()?.to_string();
             let name = c.get("name")?.as_str()?.to_string();
             let low = format!("{} {}", name, id).to_lowercase();
-            if bad.iter().any(|b| low.contains(b)) { return None; }
+            // Match whole words only, so "rc" doesn't knock out "gcc"-style names by accident.
+            let words: Vec<&str> = low.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+            if bad.iter().any(|b| if b.len() <= 3 { words.contains(b) } else { low.contains(b) }) { return None; }
             Some((id, name))
         })
         .collect();
+    if ce_lang == "csharp" {
+        // Only CoreCLR (or Mono) compilers can actually execute C#; the rest are decompilers.
+        let run: Vec<_> = cands.iter().filter(|(id, n)| format!("{id} {n}").to_lowercase().contains("coreclr")).cloned().collect();
+        let mono: Vec<_> = cands.iter().filter(|(id, n)| format!("{id} {n}").to_lowercase().contains("mono")).cloned().collect();
+        cands = if !run.is_empty() { run } else { mono };
+    }
     if ce_lang == "c" || ce_lang == "c++" {
         let gcc: Vec<_> = cands.iter().filter(|(_, n)| n.to_lowercase().contains("x86-64 gcc")).cloned().collect();
         if !gcc.is_empty() { cands = gcc; }
@@ -138,8 +146,29 @@ pub fn pick_compiler(lang: &str) -> Result<String, String> {
     Ok(id)
 }
 
+/// Compiler Explorer compiles Java from a file that isn't called Main.java, so a
+/// `public class Main` is rejected. Dropping `public` from top-level classes fixes it
+/// without changing line numbers.
+fn java_for_compiler_explorer(code: &str) -> String {
+    code.lines()
+        .map(|l| {
+            let t = l.trim_start();
+            if let Some(rest) = t.strip_prefix("public ") {
+                let r = rest.trim_start();
+                if r.starts_with("class ") || r.starts_with("final class ") || r.starts_with("interface ") || r.starts_with("enum ") || r.starts_with("record ") {
+                    return format!("{}{}", &l[..l.len() - t.len()], r);
+                }
+            }
+            l.to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 pub fn run_godbolt(lang: &str, code: &str, stdin: &str) -> Result<RunOutput, String> {
     let ce_lang = godbolt_lang(lang).ok_or("Language not supported online")?;
+    let java_src;
+    let code = if lang == "java" { java_src = java_for_compiler_explorer(code); java_src.as_str() } else { code };
     let id = pick_compiler(lang)?;
     let user_args = match lang {
         "cpp" => "-std=c++17",
@@ -224,5 +253,17 @@ pub fn newer_release(current: &str) -> Option<(String, String)> {
         Some((tag.trim_start_matches('v').to_string(), url))
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn java_public_class_is_relaxed() {
+        let src = "public class Main {\n    public static void main(String[] a) {}\n}\n\nclass Robot {}";
+        let out = super::java_for_compiler_explorer(src);
+        assert!(out.starts_with("class Main {"));
+        assert!(out.contains("    public static void main")); // methods untouched
+        assert_eq!(out.lines().count(), src.lines().count());
     }
 }
