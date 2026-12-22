@@ -1,18 +1,19 @@
-name: Build
+name: Build & test
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "17 9 * * 1" # Mondays: re-check that the online runners still work
 
 permissions:
   contents: write
 
 jobs:
-  lessons:
-    name: Check every lesson solution
+  ui-and-lessons:
+    name: Lessons + interface (browser)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,39 +24,115 @@ jobs:
         with:
           go-version: stable
       - uses: dtolnay/rust-toolchain@stable
-      - name: Run lesson checks
+      - name: Every lesson's solution passes (local compilers)
         run: node tools/check-lessons.js
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Interface test (all in-app lessons, drag & drop, editor, input box, update notice)
+        run: node tools/ui-test.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-screenshots
+          path: ui-test-shots/
 
-  windows:
-    name: Windows installer
-    runs-on: windows-latest
+  engine-online:
+    name: Online runners (Rust Playground + Compiler Explorer)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-
       - uses: dtolnay/rust-toolchain@stable
-
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri -> target
+          workspaces: engine -> target
+      - name: Engine unit tests
+        run: cargo test --manifest-path engine/Cargo.toml
+      - name: Every code lesson through the online runners (incl. C#)
+        run: |
+          node tools/export-lessons.js > lessons.json
+          cargo test --manifest-path engine/Cargo.toml --test lessons -- --ignored --nocapture
+        env:
+          CF_LESSONS: ${{ github.workspace }}/lessons.json
+          CF_MODE: online
+
+  windows:
+    name: Windows — local runners, build, launch test, release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            engine -> target
+            src-tauri -> target
+
+      - name: Toolchains on this machine
+        shell: bash
+        run: |
+          for t in python java go gcc g++ rustc; do printf "%-7s " $t; command -v $t || echo "(missing)"; done
+
+      - name: Engine unit tests (Windows)
+        run: cargo test --manifest-path engine/Cargo.toml
+
+      - name: Every code lesson through the local runners (Windows)
+        shell: bash
+        run: |
+          node tools/export-lessons.js > lessons.json
+          cargo test --manifest-path engine/Cargo.toml --test lessons -- --ignored --nocapture
+        env:
+          CF_LESSONS: ${{ github.workspace }}/lessons.json
+          CF_MODE: local
 
       - name: Install Tauri CLI
         run: npm install
 
-      - name: Build and publish the Release
+      - name: Build the app
+        run: npm run build
+
+      - name: Launch test (opens the real app, runs code through it, checks every track)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem src-tauri\target\release -Filter *.exe -File | Where-Object { $_.Name -notmatch 'build-script' } | Select-Object -First 1
+          Write-Host "Launching $($exe.FullName)"
+          $report = Join-Path $env:RUNNER_TEMP "smoke.json"
+          $env:CODEFORGE_SMOKE = $report
+          $p = Start-Process -FilePath $exe.FullName -PassThru
+          $deadline = (Get-Date).AddSeconds(180)
+          while (-not (Test-Path $report) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          Start-Sleep -Seconds 2
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          if (-not (Test-Path $report)) { Write-Error "The app never wrote its self-test report"; exit 1 }
+          Get-Content $report
+          $r = Get-Content $report -Raw | ConvertFrom-Json
+          if (-not $r.ok) { Write-Error "App self-test failed"; exit 1 }
+
+      - name: Publish the Release (version from tauri.conf.json)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          # Pushes to main publish/update the Release for the version in tauri.conf.json (e.g. v0.1.0).
-          tagName: ${{ github.event_name != 'pull_request' && 'v__VERSION__' || '' }}
+          tagName: v__VERSION__
           releaseName: CodeForge v__VERSION__
           releaseBody: |
             **Download `CodeForge_x.x.x_x64-setup.exe` below and run it.**
-            Windows may show "Windows protected your PC" because the app isn't code-signed yet — click **More info → Run anyway**.
+            Windows may show "Windows protected your PC" because the app isn't code-signed — click **More info → Run anyway**.
+            Already have an older version? Just run the new installer over it; your progress is kept.
           releaseDraft: false
           prerelease: false
 

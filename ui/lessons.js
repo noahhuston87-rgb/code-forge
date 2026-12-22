@@ -1384,5 +1384,93 @@ To bounce, flip the speed when the ball hits a wall: \`if (x < r || x > width - 
     ],
   });
 
+  // ───────────────────── INPUT LESSONS (use the ⌨ Input box) ─────────────────────
+  const py = track("Python").lessons;
+  py.splice(py.findIndex((l) => l.id === "py-8"), 0, {
+    id: "py-10", title: "Reading input",
+    text: `Real programs ask questions. \`input()\` waits for the user to type a line and gives it back as **text**:
+
+~~~
+name = input("What's your name? ")
+age = int(input("Age? "))      # int() turns "20" into 20
+~~~
+
+In CodeForge, what the user types goes in the **⌨ Input** box under the editor — one answer per line. It's already filled in for this lesson; try changing it!`,
+    task: `Read a name and an age, then print \`Hi Noah, next year you'll be 21\` (using the input \`Noah\` and \`20\`).`,
+    hint: `name = input()   age = int(input())   print(f"Hi {name}, next year you'll be {age + 1}")`,
+    starter: `name = input("Name? ")\n# read the age too, and turn it into a number\n\n`,
+    solution: `name = input("Name? ")\nage = int(input("Age? "))\nprint(f"Hi {name}, next year you'll be {age + 1}")\n`,
+    stdin: "Noah\n20",
+    expect: ["Hi Noah, next year you'll be 21"], mustUse: ["input("],
+  });
+  py.push({
+    id: "py-11", title: "Project: Guessing game",
+    text: `Put it together into a **game loop**: keep asking until the player gets it right.
+
+~~~
+while True:
+    guess = int(input("Guess: "))
+    if guess == secret:
+        break
+~~~
+
+\`break\` jumps out of the loop. The Input box has three guesses ready — add your own lines to play!`,
+    task: `Secret is 37. For each guess print \`Too high!\` or \`Too low!\`; when it's right print \`Correct! You got it in N guesses\` and stop.`,
+    hint: `Count guesses with tries += 1 inside the loop, and compare guess with secret.`,
+    starter: `secret = 37\ntries = 0\n\nwhile True:\n    guess = int(input("Guess: "))\n    tries += 1\n    # compare and give a hint, break when correct\n    break  # remove this\n`,
+    solution: `secret = 37\ntries = 0\n\nwhile True:\n    guess = int(input("Guess: "))\n    tries += 1\n    if guess > secret:\n        print("Too high!")\n    elif guess < secret:\n        print("Too low!")\n    else:\n        print(f"Correct! You got it in {tries} guesses")\n        break\n`,
+    stdin: "50\n25\n37",
+    expect: ["Too high!", "Too low!", "Correct! You got it in 3 guesses"],
+  });
+
+  const rs = track("Rust").lessons;
+  rs.splice(rs.findIndex((l) => l.id === "rs-15"), 0, {
+    id: "rs-18", title: "Reading input",
+    text: `Reading what the user types is a bit more hands-on in Rust — and it uses everything you've learned: \`mut\`, borrowing, and \`Result\`.
+
+~~~
+use std::io;
+
+let mut line = String::new();
+io::stdin().read_line(&mut line).expect("couldn't read");
+let n: i32 = line.trim().parse().expect("not a number");
+~~~
+
+- \`read_line(&mut line)\` **borrows** your String mutably and appends the typed line (including the Enter at the end).
+- \`.trim()\` strips that newline off before parsing.
+
+Answers come from the **⌨ Input** box, one per line.`,
+    task: `Read a name, then a number. Print \`Hello, Noah! 7 doubled is 14\` (using the input \`Noah\` and \`7\`).`,
+    hint: `Make a second String for the number, read_line into it, then let n: i32 = num.trim().parse().expect("number");`,
+    starter: `use std::io;\n\nfn main() {\n    let mut name = String::new();\n    io::stdin().read_line(&mut name).expect("couldn't read");\n    let name = name.trim();\n\n    // read a number the same way, then print the message\n    println!("Hello, {}!", name);\n}\n`,
+    solution: `use std::io;\n\nfn main() {\n    let mut name = String::new();\n    io::stdin().read_line(&mut name).expect("couldn't read");\n    let name = name.trim();\n\n    let mut num = String::new();\n    io::stdin().read_line(&mut num).expect("couldn't read");\n    let n: i32 = num.trim().parse().expect("not a number");\n\n    println!("Hello, {}! {} doubled is {}", name, n, n * 2);\n}\n`,
+    stdin: "Noah\n7",
+    expect: ["Hello, Noah! 7 doubled is 14"], mustUse: ["read_line"],
+  });
+  rs.push({
+    id: "rs-19", title: "Project: Guessing game",
+    text: `The guessing game is the very first project in *The Rust Programming Language* book — now you can build it yourself.
+
+\`stdin().lines()\` gives you an iterator over every line typed, each one a \`Result<String>\`:
+
+~~~
+for line in io::stdin().lines() {
+    let line = line.expect("read error");
+    let guess: u32 = match line.trim().parse() {
+        Ok(n) => n,
+        Err(_) => { println!("That's not a number!"); continue; }
+    };
+}
+~~~
+
+\`match\` on the parse result means bad input doesn't crash the game. \`std::cmp::Ordering\` gives you \`Less\`, \`Greater\` and \`Equal\` for comparing.`,
+    task: `Secret is 37. Skip bad input with \`That's not a number!\`, print \`Too small!\` / \`Too big!\`, and on the right guess print \`You win in N guesses!\` and \`break\`.`,
+    hint: `match guess.cmp(&secret) { Ordering::Less => println!("Too small!"), Ordering::Greater => println!("Too big!"), Ordering::Equal => { println!(...); break; } }`,
+    starter: `use std::cmp::Ordering;\nuse std::io;\n\nfn main() {\n    let secret: u32 = 37;\n    let mut tries = 0;\n\n    for line in io::stdin().lines() {\n        let line = line.expect("read error");\n        // parse the guess (skip bad input), count it, compare with secret\n        println!("You typed {}", line.trim());\n    }\n}\n`,
+    solution: `use std::cmp::Ordering;\nuse std::io;\n\nfn main() {\n    let secret: u32 = 37;\n    let mut tries = 0;\n\n    for line in io::stdin().lines() {\n        let line = line.expect("read error");\n        let guess: u32 = match line.trim().parse() {\n            Ok(n) => n,\n            Err(_) => {\n                println!("That's not a number!");\n                continue;\n            }\n        };\n        tries += 1;\n        match guess.cmp(&secret) {\n            Ordering::Less => println!("Too small!"),\n            Ordering::Greater => println!("Too big!"),\n            Ordering::Equal => {\n                println!("You win in {} guesses!", tries);\n                break;\n            }\n        }\n    }\n}\n`,
+    stdin: "50\nbanana\n20\n37",
+    expect: ["Too big!", "That's not a number!", "Too small!", "You win in 3 guesses!"], mustUse: ["cmp"],
+  });
+
   window.TRACKS = TRACKS;
 })();

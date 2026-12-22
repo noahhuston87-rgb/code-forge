@@ -47,7 +47,8 @@
       <div id="workArea" style="min-height:0;display:grid"></div>
       <div class="split" id="split"></div>
       <div class="console" id="consoleWrap">
-        <div class="panel-head"><span class="rivet"></span><span id="outLabel">Output</span><span class="sp"></span><span class="via" id="via"></span></div>
+        <div class="panel-head"><span class="rivet"></span><span id="outLabel">Output</span><span class="sp"></span><span class="via" id="via"></span><button class="btn ghost tiny" id="inputBtn" title="Text your program reads with input() / stdin">⌨ Input</button></div>
+        <div class="input-wrap" id="inputWrap"><div class="input-label">Program input — one answer per line (what <code>input()</code> / <code>read_line</code> / <code>prompt()</code> will read)</div><textarea id="stdin" spellcheck="false" rows="3"></textarea></div>
         <div class="console-out" id="out"></div>
         <div class="result-banner" id="banner"></div>
       </div>
@@ -57,8 +58,9 @@
   <footer class="status">
     <span><span class="led" id="led"></span><span id="statusText">Ready</span></span>
     <span class="sp"></span>
+    <a class="update-link" id="updateLink" style="display:none"></a>
     <span id="modeText">Run mode: Auto</span>
-    <span>CodeForge v0.1</span>
+    <span id="versionText">CodeForge</span>
   </footer>
 </div>
 
@@ -72,6 +74,8 @@
       <label class="opt"><input type="radio" name="mode" value="local" /><div><b>Local only</b> <small>Works offline. Needs the compilers installed.</small></div></label>
       <h3>Toolchains on this PC</h3>
       <div id="toolList"><span class="sys">Scanning…</span></div>
+      <h3>Shortcuts</h3>
+      <div class="sys">Ctrl+Enter run · Ctrl+/ comment line · Ctrl + / Ctrl − / Ctrl 0 code size · Tab / Shift+Tab indent</div>
       <h3>Progress</h3>
       <button class="btn ghost" id="resetProgress">Reset all progress</button>
     </div>

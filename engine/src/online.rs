@@ -1,5 +1,5 @@
-//! Runs code online when the toolchain isn't installed locally.
-//! Rust -> the official Rust Playground. Everything else -> Compiler Explorer (godbolt.org).
+//! Runs code online when the toolchain isn't installed locally, and checks for app updates.
+//! Rust -> the official Rust Playground. Everything else (and Rust that reads input) -> Compiler Explorer.
 
 use crate::runner::RunOutput;
 use serde_json::{json, Value};
@@ -11,13 +11,23 @@ static COMPILER_CACHE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None)
 
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(45))
-        .user_agent("CodeForge-learning-app")
+        .timeout(Duration::from_secs(60))
+        .user_agent(concat!("CodeForge/", env!("CARGO_PKG_VERSION"), " (+https://github.com/noahhuston87-rgb/code-forge)"))
         .build()
 }
 
+fn http_err(service: &str, e: ureq::Error) -> String {
+    match e {
+        ureq::Error::Status(code, resp) => {
+            let body = resp.into_string().unwrap_or_default();
+            format!("{service} returned HTTP {code}. {}", body.chars().take(300).collect::<String>())
+        }
+        ureq::Error::Transport(t) => format!("Couldn't reach {service} — are you online? ({t})"),
+    }
+}
+
+/// Compiler Explorer returns [{ "text": "..." }, ...]; the playground returns plain strings.
 fn text_of(v: &Value) -> String {
-    // Compiler Explorer returns [{ "text": "..." }, ...]; the playground returns plain strings.
     match v {
         Value::String(s) => s.clone(),
         Value::Array(items) => items
@@ -27,6 +37,11 @@ fn text_of(v: &Value) -> String {
             .join("\n"),
         _ => String::new(),
     }
+}
+
+fn with_newline(mut s: String) -> String {
+    if !s.is_empty() && !s.ends_with('\n') { s.push('\n'); }
+    s
 }
 
 pub fn run_rust_playground(code: &str) -> Result<RunOutput, String> {
@@ -41,11 +56,10 @@ pub fn run_rust_playground(code: &str) -> Result<RunOutput, String> {
     });
     let resp: Value = agent()
         .post("https://play.rust-lang.org/execute")
-        .set("Content-Type", "application/json")
         .send_json(body)
-        .map_err(|e| format!("Rust Playground unreachable: {e}"))?
+        .map_err(|e| http_err("the Rust Playground", e))?
         .into_json()
-        .map_err(|e| format!("Bad response from Rust Playground: {e}"))?;
+        .map_err(|e| format!("Bad response from the Rust Playground: {e}"))?;
     let success = resp.get("success").and_then(|s| s.as_bool()).unwrap_or(false);
     let stdout = resp.get("stdout").map(text_of).unwrap_or_default();
     let mut stderr = resp.get("stderr").map(text_of).unwrap_or_default();
@@ -84,33 +98,32 @@ fn godbolt_lang(lang: &str) -> Option<&'static str> {
 }
 
 fn version_key(name: &str) -> Vec<u32> {
-    name.split(|c: char| !c.is_ascii_digit())
-        .filter(|s| !s.is_empty())
-        .filter_map(|s| s.parse().ok())
-        .collect()
+    name.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty()).filter_map(|s| s.parse().ok()).collect()
 }
 
-fn pick_compiler(lang: &str, ce_lang: &str) -> Result<String, String> {
+/// Choose the newest stable compiler for `lang` that Compiler Explorer can execute.
+pub fn pick_compiler(lang: &str) -> Result<String, String> {
     if let Some(id) = COMPILER_CACHE.lock().unwrap().as_ref().and_then(|m| m.get(lang).cloned()) {
         return Ok(id);
     }
-    let url = format!("https://godbolt.org/api/compilers/{ce_lang}?fields=id,name,supportsExecute");
+    let ce_lang = godbolt_lang(lang).ok_or("Language not supported online")?;
+    let url = format!("https://godbolt.org/api/compilers/{}?fields=id,name,supportsExecute,semver", ce_lang.replace('+', "%2B"));
     let list: Value = agent()
         .get(&url)
         .set("Accept", "application/json")
         .call()
-        .map_err(|e| format!("Compiler Explorer unreachable: {e}"))?
+        .map_err(|e| http_err("Compiler Explorer", e))?
         .into_json()
-        .map_err(|e| format!("Bad compiler list: {e}"))?;
+        .map_err(|e| format!("Bad compiler list from Compiler Explorer: {e}"))?;
     let items = list.as_array().cloned().unwrap_or_default();
-    let bad = ["trunk", "nightly", "snapshot", "assert", "arm", "risc", "mips", "power", "avr", "msp", "wasm", "beta", "dev", "preview"];
+    let bad = ["trunk", "nightly", "snapshot", "assert", "arm", "risc", "mips", "power", "avr", "msp", "wasm", "beta", "dev", "preview", "cross", "mrustc", "gccrs", "cpython-trunk", "pypy", "mono", "graal", "native"];
     let mut cands: Vec<(String, String)> = items
         .iter()
         .filter(|c| c.get("supportsExecute").and_then(|v| v.as_bool()).unwrap_or(false))
         .filter_map(|c| {
             let id = c.get("id")?.as_str()?.to_string();
             let name = c.get("name")?.as_str()?.to_string();
-            let low = name.to_lowercase();
+            let low = format!("{} {}", name, id).to_lowercase();
             if bad.iter().any(|b| low.contains(b)) { return None; }
             Some((id, name))
         })
@@ -120,20 +133,25 @@ fn pick_compiler(lang: &str, ce_lang: &str) -> Result<String, String> {
         if !gcc.is_empty() { cands = gcc; }
     }
     cands.sort_by(|a, b| version_key(&a.1).cmp(&version_key(&b.1)));
-    let id = cands.last().map(|c| c.0.clone()).ok_or_else(|| format!("No online runner found for {lang}"))?;
+    let id = cands.last().map(|c| c.0.clone()).ok_or_else(|| format!("Compiler Explorer has no runner for {lang} right now"))?;
     COMPILER_CACHE.lock().unwrap().get_or_insert_with(HashMap::new).insert(lang.to_string(), id.clone());
     Ok(id)
 }
 
-pub fn run_godbolt(lang: &str, code: &str) -> Result<RunOutput, String> {
+pub fn run_godbolt(lang: &str, code: &str, stdin: &str) -> Result<RunOutput, String> {
     let ce_lang = godbolt_lang(lang).ok_or("Language not supported online")?;
-    let id = pick_compiler(lang, ce_lang)?;
-    let user_args = match lang { "cpp" => "-std=c++17", "c" => "-lm", _ => "" };
+    let id = pick_compiler(lang)?;
+    let user_args = match lang {
+        "cpp" => "-std=c++17",
+        "c" => "-lm",
+        "rust" => "--edition 2021",
+        _ => "",
+    };
     let body = json!({
         "source": code,
         "options": {
             "userArguments": user_args,
-            "executeParameters": { "args": [], "stdin": "" },
+            "executeParameters": { "args": [], "stdin": stdin },
             "compilerOptions": { "executorRequest": true },
             "filters": { "execute": true },
             "tools": [],
@@ -146,10 +164,11 @@ pub fn run_godbolt(lang: &str, code: &str) -> Result<RunOutput, String> {
         .post(&format!("https://godbolt.org/api/compiler/{id}/compile"))
         .set("Accept", "application/json")
         .send_json(body)
-        .map_err(|e| format!("Compiler Explorer unreachable: {e}"))?
+        .map_err(|e| http_err("Compiler Explorer", e))?
         .into_json()
         .map_err(|e| format!("Bad response from Compiler Explorer: {e}"))?;
 
+    let via = format!("online: Compiler Explorer ({id})");
     // Execution results may be top-level or under "execResult".
     let exec = resp.get("execResult").cloned().unwrap_or_else(|| resp.clone());
     let build = exec.get("buildResult").or_else(|| resp.get("buildResult")).cloned();
@@ -158,33 +177,52 @@ pub fn run_godbolt(lang: &str, code: &str) -> Result<RunOutput, String> {
     let mut stderr = String::new();
     if let Some(b) = &build {
         let bcode = b.get("code").and_then(|c| c.as_i64()).unwrap_or(0);
-        let berr = b.get("stderr").map(text_of).unwrap_or_default();
+        let berr = with_newline(format!("{}{}", with_newline(b.get("stdout").map(text_of).unwrap_or_default()), b.get("stderr").map(text_of).unwrap_or_default()));
         if bcode != 0 || !did_run {
             return Ok(RunOutput {
                 stdout: String::new(),
                 stderr: if berr.trim().is_empty() { "Build failed.".into() } else { berr },
-                exit_code: Some(bcode as i32),
+                exit_code: Some(if bcode == 0 { 1 } else { bcode as i32 }),
                 timed_out: false,
-                via: format!("online: Compiler Explorer ({id})"),
+                via,
             });
         }
-        if !berr.trim().is_empty() { stderr.push_str(&berr); stderr.push('\n'); }
+        stderr.push_str(&berr);
     }
     stderr.push_str(&exec.get("stderr").map(text_of).unwrap_or_default());
     let timed_out = exec.get("timedOut").and_then(|v| v.as_bool()).unwrap_or(false);
     Ok(RunOutput {
-        stdout: exec.get("stdout").map(text_of).unwrap_or_default(),
+        stdout: with_newline(exec.get("stdout").map(text_of).unwrap_or_default()),
         stderr,
-        exit_code: exec.get("code").and_then(|c| c.as_i64()).map(|c| c as i32),
+        exit_code: if timed_out { None } else { exec.get("code").and_then(|c| c.as_i64()).map(|c| c as i32) },
         timed_out,
-        via: format!("online: Compiler Explorer ({id})"),
+        via,
     })
 }
 
-pub fn run_online(lang: &str, code: &str) -> Result<RunOutput, String> {
-    if lang == "rust" {
-        // Fall back to Compiler Explorer if the playground is down.
-        return run_rust_playground(code).or_else(|e| run_godbolt(lang, code).map_err(|e2| format!("{e}\n{e2}")));
+pub fn run_online(lang: &str, code: &str, stdin: &str) -> Result<RunOutput, String> {
+    if lang == "rust" && stdin.trim().is_empty() {
+        // The playground can't take input; fall back to Compiler Explorer if it's down.
+        return run_rust_playground(code).or_else(|e| run_godbolt(lang, code, stdin).map_err(|e2| format!("{e}\n{e2}")));
     }
-    run_godbolt(lang, code)
+    run_godbolt(lang, code, stdin)
+}
+
+/// Latest published release on GitHub, if it's newer than `current`. Returns (version, page url).
+pub fn newer_release(current: &str) -> Option<(String, String)> {
+    let resp: Value = agent()
+        .get("https://api.github.com/repos/noahhuston87-rgb/code-forge/releases/latest")
+        .set("Accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(8))
+        .call()
+        .ok()?
+        .into_json()
+        .ok()?;
+    let tag = resp.get("tag_name")?.as_str()?.to_string();
+    let url = resp.get("html_url")?.as_str()?.to_string();
+    if crate::is_newer(&tag, current) && url.starts_with("https://github.com/") {
+        Some((tag.trim_start_matches('v').to_string(), url))
+    } else {
+        None
+    }
 }

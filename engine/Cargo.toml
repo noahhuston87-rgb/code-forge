@@ -1,0 +1,15 @@
+[package]
+name = "codeforge-engine"
+version = "0.2.0"
+description = "Runs learner code for CodeForge: local toolchains, Rust Playground, Compiler Explorer"
+license = "MIT"
+edition = "2021"
+
+[features]
+default = ["online"]
+# Online runners + update check. Off = pure std (local runner only).
+online = ["dep:ureq", "dep:serde_json"]
+
+[dependencies]
+ureq = { version = "2.12", features = ["json"], optional = true }
+serde_json = { version = "1", optional = true }

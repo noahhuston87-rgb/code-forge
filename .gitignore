@@ -1,4 +1,7 @@
 node_modules/
 src-tauri/target/
+engine/target/
 src-tauri/gen/
+ui-test-shots/
+lessons.json
 *.log

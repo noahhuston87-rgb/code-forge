@@ -15,7 +15,7 @@
   if (!TRACKS[cur.t] || !TRACKS[cur.t].lessons[cur.l]) cur = { t: 0, l: 0 };
   let openTracks = new Set(store.get("open", [cur.t]));
 
-  const RANKS = [[0, "Scrap"], [80, "Iron"], [220, "Steel"], [400, "Damascus"], [600, "Titanium"], [850, "Forgemaster"]];
+  const RANKS = [[0, "Scrap"], [100, "Iron"], [280, "Steel"], [550, "Damascus"], [900, "Titanium"], [1300, "Forgemaster"]];
   const xpFor = (ti) => 10 + 2 * ti;
   function totalXP() {
     let xp = 0;
@@ -41,11 +41,15 @@
         const nl = chunk.indexOf("\n");
         return `<pre><code>${esc(chunk.slice(nl + 1).replace(/\n$/, ""))}</code></pre>`;
       }
-      return chunk.trim().split(/\n\s*\n/).filter(Boolean).map((p) =>
-        "<p>" + esc(p.trim())
-          .replace(/`([^`]+)`/g, "<code>$1</code>")
-          .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-          .replace(/\n/g, "<br>") + "</p>").join("");
+      const inline = (t) => esc(t)
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*\s][^*]*)\*/g, "<em>$1</em>");
+      return chunk.trim().split(/\n\s*\n/).filter(Boolean).map((p) => {
+        const lines = p.trim().split("\n");
+        if (lines.every((x) => /^\s*- /.test(x))) return "<ul>" + lines.map((x) => "<li>" + inline(x.replace(/^\s*- /, "")) + "</li>").join("") + "</ul>";
+        return "<p>" + lines.map(inline).join("<br>") + "</p>";
+      }).join("");
     }).join("");
   }
 
@@ -63,17 +67,24 @@
       this.ta.addEventListener("input", () => { this.paint(); this.onChange(); });
       this.ta.addEventListener("scroll", () => this.sync());
       this.ta.addEventListener("keydown", (e) => this.keys(e));
+      this.errors = new Set();
     }
+    /** Mark lines (1-based) that the compiler complained about. */
+    setErrors(lines) { this.errors = new Set(lines); this.paintGutter(); }
     get value() { return this.ta.value; }
     set value(v) { this.ta.value = v; this.paint(); this.ta.scrollTop = 0; }
     paint() {
       this.code.innerHTML = window.Highlight.highlight(this.ta.value, this.lang);
-      const n = this.ta.value.split("\n").length;
-      let g = "";
-      for (let i = 1; i <= n; i++) g += i + "\n";
-      this.gutter.textContent = g;
+      this.paintGutter();
       this.sync();
     }
+    paintGutter() {
+      const n = this.ta.value.split("\n").length;
+      let g = "";
+      for (let i = 1; i <= n; i++) g += this.errors.has(i) ? `<span class="gl-err" title="error here">${i}</span>\n` : i + "\n";
+      this.gutter.innerHTML = g;
+    }
+    lineComment() { return this.lang === "python" ? "# " : this.lang === "html" ? null : "// "; }
     sync() { this.pre.scrollTop = this.ta.scrollTop; this.pre.scrollLeft = this.ta.scrollLeft; this.gutter.scrollTop = this.ta.scrollTop; }
     insert(text) {
       const ta = this.ta;
@@ -82,6 +93,58 @@
     }
     keys(e) {
       const ta = this.ta;
+      const PAIRS = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
+      const s0 = ta.selectionStart, e0 = ta.selectionEnd;
+      const next = ta.value[s0];
+      if ((e.ctrlKey || e.metaKey) && e.key === "/") {
+        // Toggle line comments on the current line or selection.
+        e.preventDefault();
+        const c = this.lineComment();
+        if (!c) return;
+        const start = ta.value.lastIndexOf("\n", s0 - 1) + 1;
+        const end = ta.value.indexOf("\n", e0 > s0 && ta.value[e0 - 1] === "\n" ? e0 - 1 : e0);
+        const stop = end === -1 ? ta.value.length : end;
+        const lines = ta.value.slice(start, stop).split("\n");
+        const bare = c.trim();
+        const allCommented = lines.filter((l) => l.trim()).every((l) => l.trim().startsWith(bare));
+        const outLines = lines.map((l) => {
+          if (!l.trim()) return l;
+          if (allCommented) return l.replace(new RegExp("^(\\s*)" + bare.replace(/[/]/g, "\\/") + " ?"), "$1");
+          const ind = l.match(/^\s*/)[0];
+          return ind + c + l.slice(ind.length);
+        });
+        ta.setRangeText(outLines.join("\n"), start, stop, "select");
+        this.paint(); this.onChange();
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        // Typing a closing char that's already there: just step over it.
+        if (s0 === e0 && [")", "]", "}", '"', "'", "`"].includes(e.key) && next === e.key) {
+          e.preventDefault(); ta.selectionStart = ta.selectionEnd = s0 + 1; return;
+        }
+        // Auto-close brackets and quotes (quotes only when not touching a word, so "don't" still works).
+        if (PAIRS[e.key]) {
+          const prev = ta.value[s0 - 1] || "";
+          const isQuote = e.key === '"' || e.key === "'" || e.key === "`";
+          const okQuote = !isQuote || (!/\w/.test(prev) && (!next || /[\s)\]};,]/.test(next)));
+          const okBracket = isQuote || !next || /[\s)\]};,]/.test(next);
+          if (s0 !== e0 || (okQuote && okBracket)) {
+            e.preventDefault();
+            const sel = ta.value.slice(s0, e0);
+            ta.setRangeText(e.key + sel + PAIRS[e.key], s0, e0, "end");
+            ta.selectionStart = s0 + 1; ta.selectionEnd = s0 + 1 + sel.length;
+            this.paint(); this.onChange();
+            return;
+          }
+        }
+        // Backspace between an empty pair deletes both halves.
+        if (e.key === "Backspace" && s0 === e0 && PAIRS[ta.value[s0 - 1]] && PAIRS[ta.value[s0 - 1]] === next) {
+          e.preventDefault();
+          ta.setRangeText("", s0 - 1, s0 + 1, "end");
+          this.paint(); this.onChange();
+          return;
+        }
+      }
       if (e.key === "Tab") {
         e.preventDefault();
         const s = ta.selectionStart, en = ta.selectionEnd;
@@ -98,7 +161,15 @@
         const lineStart = ta.value.lastIndexOf("\n", s - 1) + 1;
         const line = ta.value.slice(lineStart, s);
         let indent = line.match(/^\s*/)[0];
-        if (/[{\[(:]\s*$/.test(line)) indent += "    ";
+        const opens = /[{\[(:]\s*$/.test(line);
+        const closer = ta.value[s];
+        if (opens && /[}\])]/.test(closer || "")) {
+          // Enter between {} puts the cursor on an indented middle line.
+          this.insert("\n" + indent + "    " + "\n" + indent);
+          ta.selectionStart = ta.selectionEnd = s + 1 + indent.length + 4;
+          return;
+        }
+        if (opens) indent += "    ";
         this.insert("\n" + indent);
       } else if (e.key === "}" ) {
         const s = ta.selectionStart;
@@ -110,15 +181,18 @@
   }
 
   // ---------- runners ----------
-  function runJS(code, timeout = 4000) {
+  function runJS(code, stdin = "", timeout = 4000) {
     return new Promise((resolve) => {
       const src = `
         const out = [];
+        let __input = [];
+        prompt = (q) => { if (q) out.push({ k: "o", t: String(q) }); return __input.length ? __input.shift() : null; };
         const fmt = (v) => typeof v === "string" ? v : (() => { try { return JSON.stringify(v); } catch { return String(v); } })();
         console.log = (...a) => out.push({ k: "o", t: a.map(fmt).join(" ") });
         console.error = console.warn = (...a) => out.push({ k: "e", t: a.map(fmt).join(" ") });
         onmessage = (e) => {
-          try { (new Function(e.data))(); postMessage({ out }); }
+          __input = e.data.stdin ? e.data.stdin.split(String.fromCharCode(10)).map((x) => x.split(String.fromCharCode(13)).join("")) : [];
+          try { (new Function(e.data.code))(); postMessage({ out }); }
           catch (err) { out.push({ k: "e", t: String(err && err.name ? err.name + ": " + err.message : err) }); postMessage({ out }); }
         };`;
       const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
@@ -129,15 +203,47 @@
         const o = e.data.out;
         resolve({ stdout: o.filter((x) => x.k === "o").map((x) => x.t).join("\n"), stderr: o.filter((x) => x.k === "e").map((x) => x.t).join("\n"), via: "built-in JavaScript" });
       };
-      w.postMessage(code);
+      w.postMessage({ code, stdin });
     });
   }
 
-  async function runNative(lang, code) {
+  async function runNative(lang, code, stdin) {
     if (!invoke) {
-      return { stdout: "", stderr: "Running " + lang + " needs the CodeForge desktop app (this looks like a plain browser).", via: "" };
+      return { stdout: "", stderr: "Running " + lang + " needs the CodeForge desktop app (this looks like a plain browser).", via: "", exit_code: 1 };
     }
-    return invoke("run_code", { lang, code, mode });
+    try {
+      return await invoke("run_code", { lang, code, mode, stdin });
+    } catch (e) {
+      return { stdout: "", stderr: String(e), via: "", exit_code: 1 };
+    }
+  }
+
+  /** Line numbers mentioned in compiler/runtime errors, for the gutter markers. */
+  function errorLines(lang, text) {
+    const pats = {
+      rust: /-->\s*\S*?main\.rs:(\d+):\d+/g,
+      python: /File "[^"]*main\.py", line (\d+)/g,
+      java: /Main\.java:(\d+)/g,
+      go: /main\.go:(\d+):\d+/g,
+      c: /main\.c:(\d+):\d+/g,
+      cpp: /main\.cpp:(\d+):\d+/g,
+      csharp: /\((\d+),\d+\): error/g,
+      javascript: /<anonymous>:(\d+):\d+/g,
+    };
+    const re = pats[lang];
+    const lines = new Set();
+    if (!re || !text) return [];
+    let m;
+    while ((m = re.exec(text))) {
+      // JS's new Function() adds 2 wrapper lines before the learner's code.
+      lines.add(lang === "javascript" ? +m[1] - 2 : +m[1]);
+    }
+    // Compiler Explorer compiles from <source>, e.g. <source>:3:5
+    if (lang !== "javascript" && lang !== "python") {
+      const ce = /<source>:(\d+)(?::\d+)?/g;
+      while ((m = ce.exec(text))) lines.add(+m[1]);
+    }
+    return [...lines].filter((n) => n > 0);
   }
 
   // ---------- UI state ----------
@@ -146,6 +252,14 @@
   const track = () => TRACKS[cur.t];
   const lesson = () => track().lessons[cur.l];
   const codeKey = (l) => "code." + l.id;
+  const inputKey = (l) => "stdin." + l.id;
+  const stdinBox = $("#stdin"), inputWrap = $("#inputWrap"), inputBtn = $("#inputBtn");
+  function showInput(show) {
+    inputWrap.classList.toggle("show", show);
+    inputBtn.classList.toggle("on", show);
+  }
+  inputBtn.onclick = () => { showInput(!inputWrap.classList.contains("show")); if (inputWrap.classList.contains("show")) stdinBox.focus(); };
+  stdinBox.addEventListener("input", () => store.set(inputKey(lesson()), stdinBox.value));
 
   function renderTracks() {
     const host = $("#tracks");
@@ -199,6 +313,11 @@
     $("#lessonCount").textContent = `${li + 1} / ${t.lessons.length}`;
     $("#langTag").textContent = t.file;
     $("#nextBtn").textContent = li + 1 < t.lessons.length ? "Next ▸" : ti + 1 < TRACKS.length ? "Next level ▸" : "Done";
+    $("#nextBtn").classList.remove("glow");
+    const codeTrack = t.kind === "code";
+    inputBtn.style.display = codeTrack ? "" : "none";
+    stdinBox.value = store.get(inputKey(l), l.stdin || "");
+    showInput(codeTrack && (!!l.stdin || !!stdinBox.value));
     buildWorkspace(t, l);
     clearOutput();
     print(t.kind === "blocks" ? "Drag blocks into the script, then press Run." : "Press Run (Ctrl+Enter) to try your code.", "sys");
@@ -274,6 +393,7 @@
     store.set("progress", progress);
     banner.className = "result-banner pass";
     banner.textContent = first ? `✔ LESSON COMPLETE  +${xpFor(cur.t)} XP` : "✔ PASSED";
+    $("#nextBtn").classList.add("glow");
     if (first) toast(`+${xpFor(cur.t)} XP`);
     renderRank();
     renderTracks();
@@ -310,14 +430,22 @@
         r === true ? pass() : fail(r);
       } else {
         saveCode();
-        const res = t.lang === "javascript" ? await runJS(editor.value) : await runNative(t.lang, editor.value);
-        $("#via").textContent = res.via || "";
+        editor.setErrors([]);
+        const stdin = inputWrap.classList.contains("show") ? stdinBox.value : "";
+        if (t.lang !== "javascript") print(mode === "online" ? "Compiling & running online…" : "Compiling & running…", "sys");
+        const t0 = performance.now();
+        const res = t.lang === "javascript" ? await runJS(editor.value, stdin) : await runNative(t.lang, editor.value, stdin);
+        if (t.lang !== "javascript") out.innerHTML = "";
+        const secs = ((performance.now() - t0) / 1000).toFixed(1);
+        $("#via").textContent = res.via ? `${res.via} · ${secs}s` : "";
+        const bad = errorLines(t.lang, res.stderr || "");
+        editor.setErrors(bad);
         if (res.stdout) print(res.stdout);
         if (res.stderr && res.stderr.trim()) print(res.stderr, res.exit_code === 0 ? "sys" : "err");
         if (res.timed_out) print("⏱ Timed out.", "err");
         if (!res.stdout && !(res.stderr || "").trim()) print("(no output)", "sys");
         const failed = res.timed_out || (res.exit_code !== undefined && res.exit_code !== null && res.exit_code !== 0);
-        if (failed && !res.stdout) fail("your program didn't run successfully — read the red error above.");
+        if (failed && !res.stdout) fail(bad.length ? `there's an error on line ${bad[0]} — read the red message above.` : "your program didn't run successfully — read the red error above.");
         else { const r = checkOutput(l, res.stdout || ""); r === true ? pass() : fail(r); }
       }
     } catch (e) {
@@ -342,7 +470,19 @@
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); }
     if (e.key === "Escape") $("#settings").classList.remove("show");
+    if ((e.ctrlKey || e.metaKey) && (e.key === "=" || e.key === "+" || e.key === "-" || e.key === "0")) {
+      e.preventDefault();
+      zoom = e.key === "0" ? 13 : Math.max(10, Math.min(22, zoom + (e.key === "-" ? -1 : 1)));
+      applyZoom();
+    }
   });
+  let zoom = store.get("zoom", 13);
+  function applyZoom() {
+    document.documentElement.style.setProperty("--code-size", zoom + "px");
+    document.documentElement.style.setProperty("--code-line", Math.round(zoom * 1.55) + "px");
+    store.set("zoom", zoom);
+  }
+  applyZoom();
   $("#hintBtn").onclick = () => $("#hint") && $("#hint").classList.toggle("show");
   $("#resetBtn").onclick = () => {
     const l = lesson();
@@ -407,7 +547,7 @@
     tools.forEach((t) => {
       const row = document.createElement("div");
       row.className = "tool-row";
-      row.innerHTML = `<span>${t.name}</span><span class="st ${t.found ? "ok" : ""}">${t.found ? "✔ installed (" + t.found + ")" : "not found · "}</span>`;
+      row.innerHTML = `<span>${t.name}${!t.found && t.note ? `<small class="tool-note">${t.note}</small>` : ""}</span><span class="st ${t.found ? "ok" : ""}">${t.found ? "✔ installed (" + t.found + ")" : "not found · "}</span>`;
       if (!t.found) {
         const a = document.createElement("a");
         a.textContent = "get it";
@@ -419,7 +559,7 @@
     const note = document.createElement("div");
     note.className = "sys";
     note.style.marginTop = "8px";
-    note.textContent = "Not installed? No problem — Auto mode runs it online. JavaScript, HTML and Blocks always run inside the app.";
+    note.textContent = "Not installed? No problem — Auto mode runs it online. C# always runs online. JavaScript, HTML and Blocks always run inside the app.";
     list.appendChild(note);
   };
   $("#closeSettings").onclick = () => $("#settings").classList.remove("show");
@@ -435,5 +575,51 @@
   renderMode();
   renderRank();
   openLesson(cur.t, cur.l);
-  window.CodeForge = { run, openLesson, runJS };
+  window.CodeForge = { run, openLesson, runJS, errorLines };
+
+  if (invoke) {
+    invoke("app_version").then((v) => ($("#versionText").textContent = "CodeForge v" + v)).catch(() => {});
+    invoke("smoke_config").then((p) => (p ? smokeTest() : checkForUpdate())).catch(() => {});
+  }
+
+  async function checkForUpdate() {
+    try {
+      const u = await invoke("check_update");
+      if (!u) return;
+      const link = $("#updateLink");
+      link.textContent = `⬆ Update available: v${u.version}`;
+      link.style.display = "";
+      link.onclick = () => invoke("open_link", { url: u.url });
+    } catch {}
+  }
+
+  // CI self-test: exercises the real Rust backend and every track's UI, then reports and quits.
+  async function smokeTest() {
+    const report = { ok: false, steps: [], errors: [] };
+    const step = (name, ok, detail) => report.steps.push({ name, ok: !!ok, detail: String(detail ?? "").slice(0, 300) });
+    window.addEventListener("error", (e) => report.errors.push(String(e.message)));
+    try {
+      const tools = await invoke("detect_toolchains");
+      step("detect_toolchains", Array.isArray(tools) && tools.length > 0, tools.map((t) => t.lang + "=" + (t.found || "-")).join(" "));
+      const r1 = await invoke("run_code", { lang: "rust", code: 'fn main(){ let mut s = String::new(); std::io::stdin().read_line(&mut s).unwrap(); println!("smoke {}", s.trim()); }', mode: "local", stdin: "ok" });
+      step("rust local + stdin", r1.stdout.includes("smoke ok"), r1.stdout + r1.stderr);
+      const r2 = await invoke("run_code", { lang: "python", code: "print('py', input())", mode: "local", stdin: "ok" });
+      step("python local + stdin", r2.stdout.includes("py ok"), r2.stdout + r2.stderr);
+      const r3 = await invoke("run_code", { lang: "rust", code: "fn main(){ loop {} }", mode: "local", stdin: "" });
+      step("timeout kills runaway program", r3.timed_out, JSON.stringify(r3).slice(0, 200));
+      const j = await runJS('console.log(prompt("name?") + "!")', "Rook");
+      step("javascript worker + prompt", j.stdout.includes("Rook!"), j.stdout + j.stderr);
+      for (let ti = 0; ti < TRACKS.length; ti++) { openLesson(ti, 0); }
+      step("every track opens", document.querySelector("#lessonBody h1") !== null, TRACKS.length + " tracks");
+      openLesson(0, 0);
+      const b = window.Blocks.execute(TRACKS[0].lessons[3].solution);
+      step("blocks interpreter", b.segments.length === 4, b.segments.length);
+      const u = await invoke("check_update");
+      step("update check returns", true, JSON.stringify(u));
+      report.ok = report.steps.every((s) => s.ok) && report.errors.length === 0;
+    } catch (e) {
+      report.errors.push(String(e));
+    }
+    await invoke("smoke_report", { report: JSON.stringify(report, null, 2) });
+  }
 })();

@@ -105,6 +105,10 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
   overflow-x: auto; color: var(--steel-1); font-size: 12px; line-height: 1.5; }
 .lesson-body pre code { background: none; border: 0; padding: 0; }
 .lesson-body strong { color: #fff; }
+.lesson-body ul { margin: 0 0 12px; padding-left: 20px; }
+.lesson-body li { margin-bottom: 4px; }
+.lesson-body li::marker { color: var(--accent); }
+.lesson-body em { color: var(--steel-1); }
 .task { margin-top: 14px; border: 1px solid var(--edge-hi); border-radius: 5px; background: linear-gradient(180deg,#171c21,#101317); padding: 12px 14px; }
 .task-label { font-size: 10px; letter-spacing: 3px; color: var(--accent); text-transform: uppercase; margin-bottom: 6px; }
 .hint { display: none; margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--steel-4); border-radius: 5px; color: var(--warn); }
@@ -121,9 +125,10 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
 /* code editor */
 .editor { position: relative; overflow: hidden; background: #060708; min-height: 0; }
 .editor .gutter { position: absolute; top: 0; left: 0; bottom: 0; width: 46px; background: #0b0d10; border-right: 1px solid var(--edge);
-  color: var(--steel-4); text-align: right; padding: 12px 8px 12px 0; font-size: 13px; line-height: 20px; overflow: hidden; user-select: none; white-space: pre; }
+  color: var(--steel-4); text-align: right; padding: 12px 8px 12px 0; font-size: var(--code-size, 13px); line-height: var(--code-line, 20px); overflow: hidden; user-select: none; white-space: pre; }
+.editor .gutter .gl-err { color: #fff; background: #8a2f2f; border-radius: 3px; padding: 0 3px; box-shadow: 0 0 8px rgba(239,138,138,.6); }
 .editor pre, .editor textarea { position: absolute; top: 0; left: 46px; right: 0; bottom: 0; margin: 0; padding: 12px 14px;
-  font-family: var(--mono); font-size: 13px; line-height: 20px; tab-size: 4; white-space: pre; overflow: auto; border: 0; }
+  font-family: var(--mono); font-size: var(--code-size, 13px); line-height: var(--code-line, 20px); tab-size: 4; white-space: pre; overflow: auto; border: 0; }
 .editor pre { pointer-events: none; color: var(--steel-1); }
 .editor textarea { background: transparent; color: transparent; caret-color: #fff; resize: none; outline: none; }
 .editor textarea::selection { background: rgba(120,140,165,.35); color: transparent; }
@@ -205,3 +210,18 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
   padding: 10px 18px; border-radius: 5px; color: #08090b; font-weight: 800; letter-spacing: 1px;
   background: linear-gradient(180deg,#f2f5f8,#aeb8c3 50%,#8d98a5 52%,#c9d1da); box-shadow: 0 0 0 1px #000, 0 10px 30px #000; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* program input */
+.btn.tiny { padding: 3px 9px; font-size: 10.5px; text-transform: none; letter-spacing: 0; }
+.btn.tiny.on { border-color: var(--accent); color: #fff; box-shadow: 0 0 8px var(--accent-glow); }
+.input-wrap { display: none; padding: 8px 12px; background: #0b0d10; border-bottom: 1px solid var(--edge); }
+.input-wrap.show { display: block; }
+.input-label { font-size: 10.5px; color: var(--steel-4); margin-bottom: 5px; }
+.input-label code { color: var(--steel-2); }
+.input-wrap textarea { width: 100%; resize: vertical; min-height: 44px; background: #050607; color: var(--steel-1); border: 1px solid var(--edge-hi);
+  border-radius: 4px; padding: 6px 8px; font-size: 12.5px; outline: none; }
+.input-wrap textarea:focus { border-color: var(--accent); }
+.tool-note { display: block; color: var(--steel-4); font-size: 10.5px; }
+.update-link { color: #0a0c0e; background: linear-gradient(180deg,#9be3b7,#5fae80); padding: 2px 10px; border-radius: 3px; cursor: pointer; font-weight: 700; }
+#nextBtn.glow { color: #0a0c0e; background: linear-gradient(180deg,#f2f5f8 0%,#bfc8d2 48%,#8d98a5 52%,#c9d1da 100%); animation: nextglow 1.2s ease-in-out infinite alternate; }
+@keyframes nextglow { from { box-shadow: 0 0 0 1px #000, 0 0 4px var(--accent-glow); } to { box-shadow: 0 0 0 1px #000, 0 0 16px rgba(159,180,201,.7); } }

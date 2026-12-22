@@ -1,7 +1,7 @@
 {
   "name": "codeforge",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Learn to code from drag-and-drop blocks up to Rust",
   "scripts": {
     "tauri": "tauri",
